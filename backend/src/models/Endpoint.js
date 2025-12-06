@@ -13,8 +13,11 @@ class Endpoint {
       response_time_threshold,
       check_frequency,
       cron_schedule,
+      schedule_type = 'interval',
       timeout = 30000,
       uptime_threshold = 90,
+      tags = [],
+      folder = null,
       is_active = 1
     } = data;
 
@@ -25,8 +28,8 @@ class Endpoint {
       `INSERT INTO endpoints (
         id, name, url, method, headers, expected_status_codes, 
         json_path_assertions, response_time_threshold, check_frequency, 
-        cron_schedule, timeout, uptime_threshold, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        cron_schedule, schedule_type, timeout, uptime_threshold, tags, folder, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         name,
@@ -38,8 +41,11 @@ class Endpoint {
         response_time_threshold,
         check_frequency,
         cron_schedule,
+        schedule_type,
         timeout,
         uptime_threshold,
+        JSON.stringify(tags),
+        folder,
         is_active
       ]
     );
@@ -66,7 +72,7 @@ class Endpoint {
 
     const updateFields = [
       'name', 'url', 'method', 'timeout', 'is_active',
-      'response_time_threshold', 'check_frequency', 'cron_schedule', 'uptime_threshold'
+      'response_time_threshold', 'check_frequency', 'cron_schedule', 'schedule_type', 'uptime_threshold', 'folder'
     ];
 
     updateFields.forEach(field => {
@@ -88,6 +94,10 @@ class Endpoint {
     if (data.json_path_assertions !== undefined) {
       fields.push('json_path_assertions = ?');
       values.push(JSON.stringify(data.json_path_assertions));
+    }
+    if (data.tags !== undefined) {
+      fields.push('tags = ?');
+      values.push(JSON.stringify(data.tags));
     }
 
     if (fields.length === 0) {
@@ -122,6 +132,8 @@ class Endpoint {
       json_path_assertions: endpoint.json_path_assertions 
         ? JSON.parse(endpoint.json_path_assertions) 
         : [],
+      tags: endpoint.tags ? JSON.parse(endpoint.tags) : [],
+      schedule_type: endpoint.schedule_type || 'interval',
       is_active: Boolean(endpoint.is_active)
     };
   }

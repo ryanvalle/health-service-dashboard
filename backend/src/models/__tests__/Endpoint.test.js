@@ -183,5 +183,142 @@ describe('Endpoint', () => {
       expect(parsed.created_at).toBe('2023-01-01 00:00:00');
       expect(parsed.updated_at).toBe('2023-01-02 00:00:00');
     });
+
+    it('should parse tags when present', () => {
+      const rawEndpoint = {
+        id: '123',
+        name: 'Test Endpoint',
+        url: 'https://api.example.com/health',
+        method: 'GET',
+        headers: '{}',
+        expected_status_codes: '[200]',
+        json_path_assertions: '[]',
+        tags: '["production", "api", "critical"]',
+        is_active: 1
+      };
+
+      const parsed = Endpoint.parse(rawEndpoint);
+      expect(parsed.tags).toEqual(['production', 'api', 'critical']);
+    });
+
+    it('should handle missing tags with default empty array', () => {
+      const rawEndpoint = {
+        id: '123',
+        name: 'Test Endpoint',
+        url: 'https://api.example.com/health',
+        method: 'GET',
+        headers: '{}',
+        expected_status_codes: '[200]',
+        json_path_assertions: '[]',
+        tags: null,
+        is_active: 1
+      };
+
+      const parsed = Endpoint.parse(rawEndpoint);
+      expect(parsed.tags).toEqual([]);
+    });
+
+    it('should parse folder when present', () => {
+      const rawEndpoint = {
+        id: '123',
+        name: 'Test Endpoint',
+        url: 'https://api.example.com/health',
+        method: 'GET',
+        headers: '{}',
+        expected_status_codes: '[200]',
+        json_path_assertions: '[]',
+        folder: 'CDN',
+        is_active: 1
+      };
+
+      const parsed = Endpoint.parse(rawEndpoint);
+      expect(parsed.folder).toBe('CDN');
+    });
+
+    it('should handle null folder', () => {
+      const rawEndpoint = {
+        id: '123',
+        name: 'Test Endpoint',
+        url: 'https://api.example.com/health',
+        method: 'GET',
+        headers: '{}',
+        expected_status_codes: '[200]',
+        json_path_assertions: '[]',
+        folder: null,
+        is_active: 1
+      };
+
+      const parsed = Endpoint.parse(rawEndpoint);
+      expect(parsed.folder).toBeNull();
+    });
+
+    it('should parse schedule_type when present', () => {
+      const rawEndpoint = {
+        id: '123',
+        name: 'Test Endpoint',
+        url: 'https://api.example.com/health',
+        method: 'GET',
+        headers: '{}',
+        expected_status_codes: '[200]',
+        json_path_assertions: '[]',
+        schedule_type: 'cron',
+        is_active: 1
+      };
+
+      const parsed = Endpoint.parse(rawEndpoint);
+      expect(parsed.schedule_type).toBe('cron');
+    });
+
+    it('should handle schedule_type with interval value', () => {
+      const rawEndpoint = {
+        id: '123',
+        name: 'Test Endpoint',
+        url: 'https://api.example.com/health',
+        method: 'GET',
+        headers: '{}',
+        expected_status_codes: '[200]',
+        json_path_assertions: '[]',
+        schedule_type: 'interval',
+        check_frequency: 5,
+        is_active: 1
+      };
+
+      const parsed = Endpoint.parse(rawEndpoint);
+      expect(parsed.schedule_type).toBe('interval');
+      expect(parsed.check_frequency).toBe(5);
+    });
+
+    it('should default schedule_type to interval when null', () => {
+      const rawEndpoint = {
+        id: '123',
+        name: 'Test Endpoint',
+        url: 'https://api.example.com/health',
+        method: 'GET',
+        headers: '{}',
+        expected_status_codes: '[200]',
+        json_path_assertions: '[]',
+        schedule_type: null,
+        is_active: 1
+      };
+
+      const parsed = Endpoint.parse(rawEndpoint);
+      expect(parsed.schedule_type).toBe('interval');
+    });
+
+    it('should default schedule_type to interval when undefined', () => {
+      const rawEndpoint = {
+        id: '123',
+        name: 'Test Endpoint',
+        url: 'https://api.example.com/health',
+        method: 'GET',
+        headers: '{}',
+        expected_status_codes: '[200]',
+        json_path_assertions: '[]',
+        is_active: 1
+      };
+
+      const parsed = Endpoint.parse(rawEndpoint);
+      expect(parsed.schedule_type).toBe('interval');
+    });
   });
 });

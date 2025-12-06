@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { endpointsAPI } from '../services/api';
+import PathAssertionsEditor from '../components/PathAssertionsEditor';
 
 function EndpointForm() {
   const { id } = useParams();
@@ -17,8 +18,11 @@ function EndpointForm() {
     response_time_threshold: '',
     check_frequency: '5',
     cron_schedule: '',
+    schedule_type: 'interval',
     timeout: '30000',
     uptime_threshold: '90',
+    tags: '',
+    folder: '',
     is_active: true
   });
 
@@ -50,8 +54,11 @@ function EndpointForm() {
         response_time_threshold: endpoint.response_time_threshold || '',
         check_frequency: endpoint.check_frequency || '',
         cron_schedule: endpoint.cron_schedule || '',
+        schedule_type: endpoint.schedule_type || 'interval',
         timeout: endpoint.timeout,
         uptime_threshold: endpoint.uptime_threshold || '90',
+        tags: (endpoint.tags || []).join(', '),
+        folder: endpoint.folder || '',
         is_active: endpoint.is_active
       });
     } catch (err) {
@@ -175,11 +182,40 @@ function EndpointForm() {
         data.uptime_threshold = parseInt(formData.uptime_threshold);
       }
 
-      // Scheduling
-      if (formData.cron_schedule.trim()) {
-        data.cron_schedule = formData.cron_schedule;
-      } else if (formData.check_frequency) {
-        data.check_frequency = parseInt(formData.check_frequency);
+      // Tags
+      if (formData.tags.trim()) {
+        data.tags = formData.tags
+          .split(',')
+          .map(tag => tag.trim())
+          .filter(tag => tag.length > 0);
+      }
+
+      // Folder
+      if (formData.folder.trim()) {
+        data.folder = formData.folder.trim();
+      }
+
+      // Schedule type
+      data.schedule_type = formData.schedule_type;
+
+      // Scheduling - send values based on schedule_type
+      if (formData.schedule_type === 'cron') {
+        if (formData.cron_schedule.trim()) {
+          data.cron_schedule = formData.cron_schedule.trim();
+        } else {
+          data.cron_schedule = null;
+        }
+        // Explicitly set check_frequency to null when using cron
+        data.check_frequency = null;
+      } else {
+        // schedule_type is 'interval'
+        if (formData.check_frequency) {
+          data.check_frequency = parseInt(formData.check_frequency);
+        } else {
+          data.check_frequency = null;
+        }
+        // Explicitly set cron_schedule to null when using interval
+        data.cron_schedule = null;
       }
 
       if (isEdit) {
@@ -213,6 +249,32 @@ function EndpointForm() {
             required
             placeholder="My API Service"
           />
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">Tags</label>
+          <input
+            type="text"
+            name="tags"
+            className="form-input"
+            value={formData.tags}
+            onChange={handleChange}
+            placeholder="production, api, critical"
+          />
+          <span className="form-hint">Comma-separated list of tags to categorize this endpoint</span>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">Folder</label>
+          <input
+            type="text"
+            name="folder"
+            className="form-input"
+            value={formData.folder}
+            onChange={handleChange}
+            placeholder="CDN, Social, etc."
+          />
+          <span className="form-hint">Optional folder to organize this endpoint (e.g., CDN for Akamai/Cloudflare)</span>
         </div>
 
         <div className="form-group">
@@ -286,36 +348,19 @@ function EndpointForm() {
         </div>
 
         <div className="form-group">
-          <label className="form-label">JSON Path Assertions (JSON Array)</label>
-          <div style={{ position: 'relative' }}>
-            <textarea
-              name="json_path_assertions"
-              className="form-textarea"
-              value={formData.json_path_assertions}
-              onChange={handleChange}
-              onBlur={() => validateJSON('json_path_assertions')}
-              placeholder='[{"path": "data.status", "operator": "equals", "value": "ok"}]'
-              style={{ 
-                borderColor: jsonErrors.json_path_assertions ? '#e74c3c' : undefined,
-                minHeight: '120px'
-              }}
-            />
-            <button
-              type="button"
-              className="btn-format-json"
-              onClick={() => formatJSON('json_path_assertions')}
-              title="Format JSON"
-            >
-              Format JSON
-            </button>
-          </div>
-          {jsonErrors.json_path_assertions && (
-            <span className="form-error">{jsonErrors.json_path_assertions}</span>
-          )}
-          <span className="form-hint">
-            Optional: Array of assertions to validate response body. 
-            Operators: equals, notEquals, contains, exists
-          </span>
+          <PathAssertionsEditor
+            value={formData.json_path_assertions}
+            onChange={(value) => {
+              setFormData(prev => ({
+                ...prev,
+                json_path_assertions: value
+              }));
+              setJsonErrors(prev => ({
+                ...prev,
+                json_path_assertions: null
+              }));
+            }}
+          />
         </div>
 
         <div className="form-group">
@@ -332,34 +377,52 @@ function EndpointForm() {
         </div>
 
         <div className="form-group">
-          <label className="form-label">Check Frequency (minutes)</label>
-          <input
-            type="number"
-            name="check_frequency"
-            className="form-input"
-            value={formData.check_frequency}
+          <label className="form-label">Schedule Type</label>
+          <select
+            name="schedule_type"
+            className="form-select"
+            value={formData.schedule_type}
             onChange={handleChange}
-            placeholder="5"
-            min="1"
-          />
-          <span className="form-hint">How often to run the health check (in minutes)</span>
+          >
+            <option value="interval">Interval (Check Frequency)</option>
+            <option value="cron">Cron Schedule</option>
+          </select>
+          <span className="form-hint">Choose between simple interval or advanced cron scheduling</span>
         </div>
 
-        <div className="form-group">
-          <label className="form-label">Cron Schedule (Advanced)</label>
-          <input
-            type="text"
-            name="cron_schedule"
-            className="form-input"
-            value={formData.cron_schedule}
-            onChange={handleChange}
-            placeholder="*/5 * * * *"
-          />
-          <span className="form-hint">
-            Optional: Use cron expression for specific timing (overrides frequency). 
-            Example: "*/5 * * * *" for every 5 minutes
-          </span>
-        </div>
+        {formData.schedule_type === 'interval' && (
+          <div className="form-group">
+            <label className="form-label">Check Frequency (minutes)</label>
+            <input
+              type="number"
+              name="check_frequency"
+              className="form-input"
+              value={formData.check_frequency}
+              onChange={handleChange}
+              placeholder="5"
+              min="1"
+            />
+            <span className="form-hint">How often to run the health check (in minutes)</span>
+          </div>
+        )}
+
+        {formData.schedule_type === 'cron' && (
+          <div className="form-group">
+            <label className="form-label">Cron Schedule</label>
+            <input
+              type="text"
+              name="cron_schedule"
+              className="form-input"
+              value={formData.cron_schedule}
+              onChange={handleChange}
+              placeholder="*/5 * * * *"
+            />
+            <span className="form-hint">
+              Use cron expression for specific timing. 
+              Example: "*/5 * * * *" for every 5 minutes
+            </span>
+          </div>
+        )}
 
         <div className="form-group">
           <label className="form-label">Timeout (ms)</label>
